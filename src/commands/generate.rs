@@ -46,7 +46,7 @@ pub async fn generate_commit(cli: &Cli) -> Result<()> {
     }
 
     // Create the prompt for commit message generation
-    let system_prompt = create_system_prompt(cli.rules.as_deref());
+    let system_prompt = create_system_prompt(cli.get_rules().as_deref());
     let user_prompt = create_user_prompt(&diff, cli.context.as_deref());
 
     let messages = vec![

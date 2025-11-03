@@ -1,4 +1,5 @@
 use clap::Parser;
+use std::env;
 
 #[derive(Parser)]
 #[command(name = "fuckmit")]
@@ -31,6 +32,24 @@ pub struct Cli {
 }
 
 impl Cli {
+    /// Get the rules to use, with CLI flag taking precedence over environment variable
+    pub fn get_rules(&self) -> Option<String> {
+        // CLI flag takes precedence
+        if let Some(ref rules) = self.rules {
+            return Some(rules.clone());
+        }
+
+        // Fall back to environment variable
+        if let Ok(env_rules) = env::var("FUCKMIT_RULES") {
+            // Treat empty string as None
+            if !env_rules.trim().is_empty() {
+                return Some(env_rules);
+            }
+        }
+
+        None
+    }
+
     pub async fn execute(&self) -> anyhow::Result<()> {
         // Import the generate module
         use super::generate;

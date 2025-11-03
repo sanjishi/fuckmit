@@ -99,6 +99,14 @@ export LLM_TIMEOUT_SECONDS="30"  # Optional, timeout setting
 export LLM_MAX_RETRIES="3"  # Optional, retry count
 ```
 
+#### Commit Message Rules
+
+```bash
+export FUCKMIT_RULES="Use English commit messages"  # Optional, custom rules for commit message generation
+```
+
+**Note**: The `--rules` CLI flag takes precedence over the `FUCKMIT_RULES` environment variable.
+
 ## Usage
 
 ### Basic Usage
@@ -113,8 +121,12 @@ fuckmit --dry-run
 # Use provider/model format
 fuckmit --model openai/gpt-4
 
-# Add custom rules
+# Add custom rules via CLI flag
 fuckmit --rules "Use English commit messages"
+
+# Or set rules via environment variable (applies to all invocations)
+export FUCKMIT_RULES="Use English commit messages"
+fuckmit
 
 # Add change context
 fuckmit --context "Fixed user login bug"

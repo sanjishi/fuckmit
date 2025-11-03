@@ -97,6 +97,14 @@ export LLM_TIMEOUT_SECONDS="30"  # 可选，超时设置
 export LLM_MAX_RETRIES="3"  # 可选，重试次数
 ```
 
+#### 提交信息规则
+
+```bash
+export FUCKMIT_RULES="使用中文提交信息"  # 可选，自定义提交信息生成规则
+```
+
+**注意**：`--rules` 命令行参数的优先级高于 `FUCKMIT_RULES` 环境变量。
+
 ## 使用方法
 
 ### 基本用法
@@ -111,8 +119,12 @@ fuckmit --dry-run
 # 使用提供商/模型格式
 fuckmit --model openai/gpt-4
 
-# 添加自定义规则
+# 通过命令行参数添加自定义规则
 fuckmit --rules "使用中文提交信息"
+
+# 或通过环境变量设置规则（适用于所有调用）
+export FUCKMIT_RULES="使用中文提交信息"
+fuckmit
 
 # 添加变更上下文
 fuckmit --context "修复了用户登录的bug"
