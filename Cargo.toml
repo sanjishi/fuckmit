@@ -26,6 +26,9 @@ thiserror = "2.0"
 config = "0.15"
 async-trait = "0.1.82"
 
+console = "0.16"
+futures = "0.3"
+
 [profile.release]
 strip = true
 panic = 'abort'

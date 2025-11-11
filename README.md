@@ -107,6 +107,13 @@ export FUCKMIT_RULES="Use English commit messages"  # Optional, custom rules for
 
 **Note**: The `--rules` CLI flag takes precedence over the `FUCKMIT_RULES` environment variable.
 
+#### Interactive Mode
+
+```bash
+export FUCKMIT_INTERACTIVE="true"  # Optional, enable interactive mode by default
+export FUCKMIT_CANDIDATES="3"  # Optional, number of candidates to generate (1-5, default: 3)
+```
+
 ## Usage
 
 ### Basic Usage
@@ -138,9 +145,35 @@ fuckmit --rules "Use concise descriptions" --context "Refactored database connec
 fuckmit --max-tokens 1000 --temperature 0.5
 ```
 
+### Interactive Mode
+
+Interactive mode allows you to select from multiple AI-generated commit message candidates and edit them before committing.
+
+```bash
+# Enable interactive mode with default 3 candidates
+fuckmit --interactive
+
+# Generate 5 candidates to choose from
+fuckmit --interactive --candidates 5
+
+# Use environment variable to enable by default
+export FUCKMIT_INTERACTIVE=true
+fuckmit
+```
+
+**Interactive Mode Features:**
+- Generate multiple commit message candidates in parallel
+- Select from a numbered list of options
+- Edit selected message in your default editor (`$EDITOR` or `$VISUAL`)
+- Quick edit mode for type/scope/description
+- Automatic deduplication of identical messages
+- Graceful fallback to non-interactive mode in non-TTY environments
+
 ### Command Line Arguments
 
 - `-d, --dry-run`: Only display generated commit message, don't execute commit
+- `-i, --interactive`: Enable interactive mode to select from multiple candidates
+- `--candidates <NUM>`: Number of candidates to generate in interactive mode (1-5, default: 3)
 - `-m, --model <MODEL>`: Specify AI model or use "provider/model" format
 - `-r, --rules <RULES>`: Custom commit message generation rules
 - `-c, --context <CONTEXT>`: Provide additional context for changes

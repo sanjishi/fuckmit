@@ -8,6 +8,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 /// Main LLM Gateway struct
+#[derive(Clone)]
 pub struct LLMGateway {
     config: GatewayConfig,
     providers: HashMap<ProviderType, Arc<dyn Provider>>,

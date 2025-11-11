@@ -1,4 +1,4 @@
-use clap::Parser;
+use clap::{Parser, Subcommand};
 use std::env;
 
 #[derive(Parser)]
@@ -6,6 +6,9 @@ use std::env;
 #[command(about = "AI-powered git commit message generator")]
 #[command(version)]
 pub struct Cli {
+    #[command(subcommand)]
+    pub command: Option<Commands>,
+
     /// Show the generated message without committing
     #[arg(short, long)]
     pub dry_run: bool,
@@ -31,6 +34,17 @@ pub struct Cli {
     pub temperature: f32,
 }
 
+#[derive(Subcommand)]
+pub enum Commands {
+    /// Generate commit message interactively with multiple candidates
+    #[command(alias = "i")]
+    Interactive {
+        /// Number of commit message candidates to generate (1-5)
+        #[arg(short, long, value_parser = clap::value_parser!(u8).range(1..=5), default_value = "3")]
+        candidates: u8,
+    },
+}
+
 impl Cli {
     /// Get the rules to use, with CLI flag taking precedence over environment variable
     pub fn get_rules(&self) -> Option<String> {
@@ -51,10 +65,18 @@ impl Cli {
     }
 
     pub async fn execute(&self) -> anyhow::Result<()> {
-        // Import the generate module
-        use super::generate;
+        // Handle subcommands
+        if let Some(command) = &self.command {
+            match command {
+                Commands::Interactive { candidates } => {
+                    use super::generate;
+                    return generate::generate_commit_interactive(self, *candidates).await;
+                }
+            }
+        }
 
-        // Execute the generate command with the provided options
+        // Default: execute the generate command (non-interactive)
+        use super::generate;
         generate::generate_commit(self).await
     }
 }

@@ -105,6 +105,13 @@ export FUCKMIT_RULES="使用中文提交信息"  # 可选，自定义提交信�
 
 **注意**：`--rules` 命令行参数的优先级高于 `FUCKMIT_RULES` 环境变量。
 
+#### 交互模式
+
+```bash
+export FUCKMIT_INTERACTIVE="true"  # 可选，默认启用交互模式
+export FUCKMIT_CANDIDATES="3"  # 可选，生成候选消息数量（1-5，默认：3）
+```
+
 ## 使用方法
 
 ### 基本用法
@@ -136,9 +143,26 @@ fuckmit --rules "使用简洁的描述" --context "重构了数据库连接逻�
 fuckmit --max-tokens 1000 --temperature 0.5
 ```
 
+### 交互模式
+
+交互模式允许您从多个 AI 生成的提交信息候选中选择，并在提交前进行编辑。
+
+```bash
+# 启用交互模式，默认生成 3 个候选
+fuckmit i
+
+# 生成 5 个候选供选择
+fuckmit i --candidates 5
+
+# 使用环境变量默认启用
+export FUCKMIT_INTERACTIVE=true
+fuckmit
+```
+
 ### 命令行参数
 
 - `-d, --dry-run`: 仅显示生成的提交信息，不执行提交
+- `--candidates <NUM>`: 交互模式下生成的候选数量（1-5，默认：3）
 - `-m, --model <MODEL>`: 指定 AI 模型或使用 "provider/model" 格式
 - `-r, --rules <RULES>`: 自定义提交信息生成规则
 - `-c, --context <CONTEXT>`: 提供变更的额外上下文信息
