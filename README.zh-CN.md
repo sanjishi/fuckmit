@@ -95,7 +95,10 @@ export QWEN_BASE_URL="https://dashscope.aliyuncs.com/compatible-mode/v1"  # 可�
 export LLM_MODEL="deepseek/deepseek-chat"  # 必选
 export LLM_TIMEOUT_SECONDS="30"  # 可选，超时设置
 export LLM_MAX_RETRIES="3"  # 可选，重试次数
+export FUCKMIT_MAX_INPUT_BYTES="24576"  # 可选，输入字节预算（最小值：8192）
 ```
+
+输入预算的生效优先级依次为：`--max-input-bytes`、`FUCKMIT_MAX_INPUT_BYTES`、默认值 `24576`。该值必须至少为 `8192`。
 
 #### 提交信息规则
 
@@ -140,8 +143,10 @@ fuckmit --context "修复了用户登录的bug"
 fuckmit --rules "使用简洁的描述" --context "重构了数据库连接逻辑"
 
 # 自定义 AI 参数
-fuckmit --max-tokens 1000 --temperature 0.5
+fuckmit --max-input-bytes 32768 --max-tokens 1000 --temperature 0.5
 ```
+
+输入预算按所有提供商消息 `content` 的 UTF-8 字节数计算。`--max-tokens` 仍仅限制输出。当提示词超出预算时，上下文部分最多保留 2048 字节，剩余空间用于 diff 前缀；截断标记会表明有内容被省略，diff 后部内容可能丢失。系统、规则和包装内容不会被截断；如果固定内容无法放入预算，请求会在发送前失败。发生截断时，每次 CLI 调用最多输出一次最小警告。
 
 ### 交互模式
 
@@ -166,6 +171,7 @@ fuckmit
 - `-m, --model <MODEL>`: 指定 AI 模型或使用 "provider/model" 格式
 - `-r, --rules <RULES>`: 自定义提交信息生成规则
 - `-c, --context <CONTEXT>`: 提供变更的额外上下文信息
+- `--max-input-bytes <BYTES>`：所有提供商消息 `content` 的最大 UTF-8 输入字节数（默认：24576，最小值：8192）；优先级为命令行参数，其次是 `FUCKMIT_MAX_INPUT_BYTES`
 - `--max-tokens <NUM>`: 生成消息的最大令牌数（默认：8192）
 - `--temperature <NUM>`: AI 生成的温度参数，范围 0.0-2.0（默认：0.7）
 

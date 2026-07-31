@@ -97,7 +97,10 @@ export QWEN_BASE_URL="https://dashscope.aliyuncs.com/compatible-mode/v1"  # Opti
 export LLM_MODEL="deepseek/deepseek-chat"  # Required
 export LLM_TIMEOUT_SECONDS="30"  # Optional, timeout setting
 export LLM_MAX_RETRIES="3"  # Optional, retry count
+export FUCKMIT_MAX_INPUT_BYTES="24576"  # Optional, input byte budget (minimum: 8192)
 ```
+
+The effective input budget is selected in this order: `--max-input-bytes`, `FUCKMIT_MAX_INPUT_BYTES`, then the default `24576`. The value must be at least `8192`.
 
 #### Commit Message Rules
 
@@ -142,8 +145,10 @@ fuckmit --context "Fixed user login bug"
 fuckmit --rules "Use concise descriptions" --context "Refactored database connection logic"
 
 # Custom AI parameters
-fuckmit --max-tokens 1000 --temperature 0.5
+fuckmit --max-input-bytes 32768 --max-tokens 1000 --temperature 0.5
 ```
+
+The input budget counts the UTF-8 bytes of all provider message `content` values. `--max-tokens` continues to limit output only. When the prompt exceeds the budget, the context section is limited to at most 2048 bytes and the remaining space is used for a diff prefix; truncation markers indicate omitted content, and later diff content may be lost. System, rules, and wrapper content is never truncated; if the fixed content cannot fit, the request fails before being sent. A truncated invocation emits at most one minimal warning.
 
 ### Interactive Mode
 
@@ -177,6 +182,7 @@ fuckmit
 - `-m, --model <MODEL>`: Specify AI model or use "provider/model" format
 - `-r, --rules <RULES>`: Custom commit message generation rules
 - `-c, --context <CONTEXT>`: Provide additional context for changes
+- `--max-input-bytes <BYTES>`: Maximum UTF-8 input bytes across all provider message `content` values (default: 24576, minimum: 8192); precedence is CLI, then `FUCKMIT_MAX_INPUT_BYTES`
 - `--max-tokens <NUM>`: Maximum tokens for generated message (default: 8192)
 - `--temperature <NUM>`: AI generation temperature parameter, range 0.0-2.0 (default: 0.7)
 

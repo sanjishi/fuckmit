@@ -1,5 +1,6 @@
 use crate::commands::cli::Cli;
 use crate::commands::interactive::{self, InteractiveSelector};
+use crate::commands::prompt_budget::{build_budgeted_prompt, BudgetedPrompt};
 use crate::{gateway::LLMGateway, providers::ProviderType, types::ChatMessage};
 use anyhow::{Context, Result};
 use std::process::Command;
@@ -7,6 +8,8 @@ use std::str::FromStr;
 
 /// Generate a commit message using AI (non-interactive mode)
 pub async fn generate_commit(cli: &Cli) -> Result<()> {
+    let max_input_bytes = cli.get_max_input_bytes()?;
+
     // Get git diff
     let diff = get_git_diff()?;
     if diff.trim().is_empty() {
@@ -33,11 +36,17 @@ pub async fn generate_commit(cli: &Cli) -> Result<()> {
 
     // Create the prompt for commit message generation
     let system_prompt = create_system_prompt(cli.get_rules().as_deref());
-    let user_prompt = create_user_prompt(&diff, cli.context.as_deref());
+    let budgeted_prompt = build_budgeted_prompt(
+        system_prompt,
+        cli.context.as_deref(),
+        &diff,
+        max_input_bytes,
+    )?;
+    warn_if_truncated(&budgeted_prompt);
 
     let messages = vec![
-        ChatMessage::system(system_prompt),
-        ChatMessage::user(user_prompt),
+        ChatMessage::system(budgeted_prompt.system),
+        ChatMessage::user(budgeted_prompt.user),
     ];
 
     println!("Generating commit message using {:?}...", provider_type);
@@ -78,18 +87,20 @@ pub async fn generate_commit(cli: &Cli) -> Result<()> {
 
 /// Generate a commit message using AI (interactive mode)
 pub async fn generate_commit_interactive(cli: &Cli, candidate_count: u8) -> Result<()> {
+    // Decide the fallback before collecting the diff or constructing a prompt.
+    if !interactive::is_interactive_available() {
+        interactive::warn_non_interactive();
+        println!("Falling back to non-interactive mode...");
+        return generate_commit(cli).await;
+    }
+
+    let max_input_bytes = cli.get_max_input_bytes()?;
+
     // Get git diff
     let diff = get_git_diff()?;
     if diff.trim().is_empty() {
         println!("No changes detected. Please stage some changes first.");
         return Ok(());
-    }
-
-    // Check if interactive mode is available
-    if !interactive::is_interactive_available() {
-        interactive::warn_non_interactive();
-        println!("Falling back to non-interactive mode...");
-        return generate_commit(cli).await;
     }
 
     // Initialize the LLM gateway
@@ -111,11 +122,17 @@ pub async fn generate_commit_interactive(cli: &Cli, candidate_count: u8) -> Resu
 
     // Create the prompt for commit message generation
     let system_prompt = create_system_prompt(cli.get_rules().as_deref());
-    let user_prompt = create_user_prompt(&diff, cli.context.as_deref());
+    let budgeted_prompt = build_budgeted_prompt(
+        system_prompt,
+        cli.context.as_deref(),
+        &diff,
+        max_input_bytes,
+    )?;
+    warn_if_truncated(&budgeted_prompt);
 
     let messages = vec![
-        ChatMessage::system(system_prompt),
-        ChatMessage::user(user_prompt),
+        ChatMessage::system(budgeted_prompt.system),
+        ChatMessage::user(budgeted_prompt.user),
     ];
 
     // Generate multiple candidates in parallel
@@ -255,6 +272,7 @@ async fn generate_multiple_candidates(
 }
 
 /// Handle interactive flow with candidate selection and regeneration
+#[allow(clippy::too_many_arguments)]
 async fn handle_interactive_flow(
     initial_candidates: Vec<String>,
     gateway: &LLMGateway,
@@ -391,19 +409,24 @@ Examples:
     prompt
 }
 
-/// Create the user prompt with git diff and optional context
-fn create_user_prompt(diff: &str, additional_context: Option<&str>) -> String {
-    let mut prompt = String::from("Please generate a commit message for the following changes:");
+fn warn_if_truncated(prompt: &BudgetedPrompt) {
+    if let Some(warning) = format_truncation_warning(prompt) {
+        eprintln!("{}", warning);
+    }
+}
 
-    if let Some(context) = additional_context {
-        prompt.push_str(&format!(
-            "\n\nAdditional context about these changes:\n{}",
-            context
-        ));
+fn format_truncation_warning(prompt: &BudgetedPrompt) -> Option<String> {
+    if !prompt.context_truncated && !prompt.diff_truncated {
+        return None;
     }
 
-    prompt.push_str(&format!("\n\n```diff\n{}\n```", diff));
-    prompt
+    Some(format!(
+        "Warning: prompt truncated (original_bytes={}, final_bytes={}, context_truncated={}, diff_truncated={})",
+        prompt.original_bytes,
+        prompt.final_bytes,
+        if prompt.context_truncated { "yes" } else { "no" },
+        if prompt.diff_truncated { "yes" } else { "no" },
+    ))
 }
 
 /// Create a git commit with the generated message
@@ -421,4 +444,43 @@ fn create_commit(message: &str) -> Result<()> {
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::format_truncation_warning;
+    use crate::commands::prompt_budget::BudgetedPrompt;
+
+    #[test]
+    fn fitting_prompt_has_no_warning() {
+        let prompt = BudgetedPrompt {
+            system: "system".to_string(),
+            user: "user".to_string(),
+            original_bytes: 10,
+            final_bytes: 10,
+            context_truncated: false,
+            diff_truncated: false,
+        };
+
+        assert_eq!(format_truncation_warning(&prompt), None);
+    }
+
+    #[test]
+    fn truncation_warning_contains_only_minimum_fields() {
+        let prompt = BudgetedPrompt {
+            system: "secret rules".to_string(),
+            user: "secret diff path".to_string(),
+            original_bytes: 100,
+            final_bytes: 80,
+            context_truncated: true,
+            diff_truncated: false,
+        };
+
+        let warning = format_truncation_warning(&prompt).unwrap();
+        assert_eq!(
+            warning,
+            "Warning: prompt truncated (original_bytes=100, final_bytes=80, context_truncated=yes, diff_truncated=no)"
+        );
+        assert!(!warning.contains("secret"));
+    }
 }
